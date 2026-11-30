@@ -162,7 +162,7 @@ public static class Shapes
         return b;
     }
 
-    static Vector2 Square(Vector2 a, Vector2 b, bool shift)
+    public static Vector2 Square(Vector2 a, Vector2 b, bool shift)
     {
         if (!shift) return b;
         var d = b - a;

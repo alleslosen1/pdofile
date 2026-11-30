@@ -86,7 +86,7 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <!-- ===== Title bar: menu, app name, document tab, drag area (caption buttons drawn by Windows) ===== -->
+    <!-- ===== Title bar: menu, app name, document tabs, drag area (caption buttons drawn by Windows) ===== -->
     <Grid x:Name="TitleBar" Grid.Row="0" Background="{StaticResource ChromeDarkBrush}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
@@ -95,7 +95,7 @@
         <ColumnDefinition Width="*" />
         <ColumnDefinition x:Name="CaptionColumn" Width="140" />
       </Grid.ColumnDefinitions>
-      <Button Grid.Column="0" Style="{StaticResource BarButton}" Margin="6,0,0,0" ToolTipService.ToolTip="Menu">
+      <Button x:Name="MenuButton" Grid.Column="0" Style="{StaticResource BarButton}" Margin="6,0,0,0" ToolTipService.ToolTip="Menu">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <FontIcon Glyph="&#xE700;" FontSize="14" />
           <TextBlock Text="Menu" FontSize="13" />
@@ -106,6 +106,10 @@
               <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8E5;" /></MenuFlyoutItem.Icon>
               <MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Modifiers="Control" Key="O" IsEnabled="False" /></MenuFlyoutItem.KeyboardAccelerators>
             </MenuFlyoutItem>
+            <MenuFlyoutItem Text="New blackboard" Click="NewBoard_Click">
+              <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+              <MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Modifiers="Control" Key="N" IsEnabled="False" /></MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
             <MenuFlyoutItem Text="Save" Click="Save_Click">
               <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74E;" /></MenuFlyoutItem.Icon>
               <MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Modifiers="Control" Key="S" IsEnabled="False" /></MenuFlyoutItem.KeyboardAccelerators>
@@ -113,27 +117,42 @@
             <MenuFlyoutItem Text="Save as…" Click="SaveAs_Click">
               <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE792;" /></MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
-            <MenuFlyoutItem Text="Export flattened copy (for students)…" Click="Export_Click">
+            <MenuFlyoutItem x:Name="ExportItem" Text="Export flattened copy (for students)…" Click="Export_Click">
               <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEDE1;" /></MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutSeparator />
+            <MenuFlyoutItem Text="Close tab" Click="Close_Click">
+              <MenuFlyoutItem.KeyboardAccelerators><KeyboardAccelerator Modifiers="Control" Key="W" IsEnabled="False" /></MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
             <MenuFlyoutItem Text="Exit" Click="Exit_Click" />
           </MenuFlyout>
         </Button.Flyout>
       </Button>
-      <TextBlock Grid.Column="1" Text="pdofile" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="10,0,14,0" />
-      <Border x:Name="DocTab" Grid.Column="2" Background="{StaticResource TabBrush}" CornerRadius="8,8,0,0"
-              Margin="0,6,0,0" Padding="14,0,14,0" VerticalAlignment="Stretch" Visibility="Collapsed">
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <FontIcon Glyph="&#xEA90;" FontSize="13" Foreground="#E5534B" />
-          <TextBlock x:Name="TabTitle" FontSize="13" MaxWidth="320" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-      </Border>
+      <TextBlock x:Name="AppName" Grid.Column="1" Text="pdofile" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="10,0,14,0" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal">
+        <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled"
+                      VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
+          <StackPanel x:Name="TabStrip" Orientation="Horizontal" />
+        </ScrollViewer>
+        <Button Style="{StaticResource BarButton}" MinWidth="0" Padding="8,5" Margin="2,6,0,0" VerticalAlignment="Center" ToolTipService.ToolTip="New tab">
+          <FontIcon Glyph="&#xE710;" FontSize="12" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+              <MenuFlyoutItem Text="Open…" Click="Open_Click">
+                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8E5;" /></MenuFlyoutItem.Icon>
+              </MenuFlyoutItem>
+              <MenuFlyoutItem Text="New blackboard" Click="NewBoard_Click">
+                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+              </MenuFlyoutItem>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
       <Grid x:Name="TitleDrag" Grid.Column="3" Background="Transparent" />
     </Grid>
 
     <!-- ===== Top bar: file actions, tool options (colours, size, eraser mode), settings ===== -->
-    <Border Grid.Row="1" Background="{StaticResource TabBrush}" BorderBrush="{StaticResource ChromeLineBrush}" BorderThickness="0,0,0,1">
+    <Border x:Name="TopBar" Grid.Row="1" Background="{StaticResource TabBrush}" BorderBrush="{StaticResource ChromeLineBrush}" BorderThickness="0,0,0,1">
       <Grid Height="46" Padding="8,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
@@ -211,12 +230,12 @@
     <!-- ===== Main area: left tool rail | document | right navigation rail ===== -->
     <Grid Grid.Row="2">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="56" />
+        <ColumnDefinition x:Name="RailColumn" Width="56" />
         <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="56" />
+        <ColumnDefinition x:Name="NavColumn" Width="56" />
       </Grid.ColumnDefinitions>
 
-      <Border Grid.Column="0" Background="{StaticResource ChromeBrush}" BorderBrush="{StaticResource ChromeLineBrush}" BorderThickness="0,0,1,0">
+      <Border x:Name="ToolRail" Grid.Column="0" Background="{StaticResource ChromeBrush}" BorderBrush="{StaticResource ChromeLineBrush}" BorderThickness="0,0,1,0">
         <StackPanel Spacing="4" Padding="0,10,0,0">
           <ToggleButton x:Name="LassoBtn" Tag="Lasso" Style="{StaticResource RailToggle}" Click="Tool_Click" ToolTipService.ToolTip="Select (L): lasso ink to move, resize, rotate or recolour" ToolTipService.Placement="Right">
             <FontIcon Glyph="&#xEF20;" FontSize="18" />
@@ -258,24 +277,32 @@
         </StackPanel>
       </Border>
 
-      <view:DocumentView x:Name="DocView" Grid.Column="1" />
+      <!-- Each tab adds its own DocumentView here; EmptyView shows behind the hint when none is open. -->
+      <Grid x:Name="ViewHost" Grid.Column="1">
+        <view:DocumentView x:Name="EmptyView" />
+      </Grid>
 
       <StackPanel x:Name="EmptyHint" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
         <FontIcon Glyph="&#xEA90;" FontSize="56" Foreground="#E5534B" HorizontalAlignment="Center" />
         <TextBlock Text="Open a PDF to start writing" FontSize="22" HorizontalAlignment="Center" />
-        <Button Content="Open PDF…  (Ctrl+O)" Click="Open_Click" HorizontalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Padding="18,8" />
-        <TextBlock Text="or drop a PDF file anywhere in this window" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+          <Button Content="Open PDF…  (Ctrl+O)" Click="Open_Click" Style="{StaticResource AccentButtonStyle}" Padding="18,8" />
+          <Button Content="New blackboard  (Ctrl+N)" Click="NewBoard_Click" Padding="18,8" />
+        </StackPanel>
+        <TextBlock Text="or drop PDF files anywhere in this window" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
       </StackPanel>
+
+      <view:BoardChrome x:Name="BoardUi" Grid.ColumnSpan="3" Visibility="Collapsed" />
 
       <Border x:Name="NavRail" Grid.Column="2" Background="{StaticResource ChromeBrush}" BorderBrush="{StaticResource ChromeLineBrush}" BorderThickness="1,0,0,0">
         <StackPanel x:Name="NavPanel" Spacing="2" VerticalAlignment="Center" Visibility="Collapsed">
-          <Button Style="{StaticResource RailButton}" Click="PrevPage_Click" ToolTipService.ToolTip="Previous page (Page Up)" ToolTipService.Placement="Left">
+          <Button Style="{StaticResource RailButton}" Click="PrevPage_Click" ToolTipService.ToolTip="Previous page (Left arrow)" ToolTipService.Placement="Left">
             <FontIcon Glyph="&#xE70E;" FontSize="14" />
           </Button>
           <TextBox x:Name="PageBox" Width="44" MinWidth="0" Padding="2,5" TextAlignment="Center" HorizontalAlignment="Center"
                    KeyDown="PageBox_KeyDown" LostFocus="PageBox_LostFocus" ToolTipService.ToolTip="Type a page number and press Enter" />
           <TextBlock x:Name="PageLabel" FontSize="11" HorizontalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,2" />
-          <Button Style="{StaticResource RailButton}" Click="NextPage_Click" ToolTipService.ToolTip="Next page (Page Down)" ToolTipService.Placement="Left">
+          <Button Style="{StaticResource RailButton}" Click="NextPage_Click" ToolTipService.ToolTip="Next page (Right arrow)" ToolTipService.Placement="Left">
             <FontIcon Glyph="&#xE70D;" FontSize="14" />
           </Button>
           <Border Style="{StaticResource RailSep}" Margin="10,10" />

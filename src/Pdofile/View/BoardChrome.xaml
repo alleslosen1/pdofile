@@ -1,0 +1,230 @@
+<UserControl x:Class="Pdofile.View.BoardChrome"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Excalidraw-style floating panels over the blackboard. The root has no background, so the canvas gets every input outside them. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="IslandBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="IslandLineBrush" Color="#E3E2EE" />
+          <SolidColorBrush x:Key="IslandMutedBrush" Color="#6B6B75" />
+          <SolidColorBrush x:Key="IslandIconBrush" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F1F0FF" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E0DFFF" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#F1F0FF" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#E0DFFF" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#E0DFFF" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#D5D3FF" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#C9C6FF" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#030064" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#030064" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#030064" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="IslandBrush" Color="#232329" />
+          <SolidColorBrush x:Key="IslandLineBrush" Color="#37363F" />
+          <SolidColorBrush x:Key="IslandMutedBrush" Color="#A2A2AC" />
+          <SolidColorBrush x:Key="IslandIconBrush" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ToggleButtonForeground" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2E2D39" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#403E6A" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#2E2D39" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#403E6A" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#403E6A" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#4A4880" />
+          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#524F8F" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#E3E3E8" />
+          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#E3E3E8" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+      <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="Transparent" />
+
+      <SolidColorBrush x:Key="TransparentMark" Color="#E03131" />
+
+      <Style x:Key="Island" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource IslandBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource IslandLineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+      </Style>
+      <Style x:Key="IslandToggle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+      </Style>
+      <Style x:Key="IslandButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+      </Style>
+      <Style x:Key="OptionToggle" TargetType="ToggleButton" BasedOn="{StaticResource IslandToggle}">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+      </Style>
+      <Style x:Key="SectionLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource IslandMutedBrush}" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid>
+    <!-- Tools, top centre. -->
+    <Border Style="{StaticResource Island}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0" Padding="4">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <ToggleButton x:Name="HandBtn" Tag="Hand" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Pan (V, or hold Space)" AutomationProperties.Name="Pan">
+          <FontIcon Glyph="&#xE759;" FontSize="16" />
+        </ToggleButton>
+        <ToggleButton x:Name="LassoBtn" Tag="Lasso" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Select (L)" AutomationProperties.Name="Select">
+          <FontIcon Glyph="&#xEF20;" FontSize="16" />
+        </ToggleButton>
+        <Border Width="1" Margin="4,8" Background="{ThemeResource IslandLineBrush}" />
+        <ToggleButton x:Name="RectBtn" Tag="Rect" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Rectangle (Shift = square)" AutomationProperties.Name="Rectangle">
+          <FontIcon Glyph="&#xE739;" FontSize="15" />
+        </ToggleButton>
+        <ToggleButton x:Name="DiamondBtn" Tag="Diamond" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Diamond (Shift = square)" AutomationProperties.Name="Diamond">
+          <Path Data="M8,1 L15,8 L8,15 L1,8 Z" Stroke="{ThemeResource IslandIconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" />
+        </ToggleButton>
+        <ToggleButton x:Name="EllipseBtn" Tag="Ellipse" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Ellipse (Shift = circle)" AutomationProperties.Name="Ellipse">
+          <FontIcon Glyph="&#xEA3A;" FontSize="15" />
+        </ToggleButton>
+        <ToggleButton x:Name="ArrowBtn" Tag="Arrow" Style="{StaticResource IslandToggle}" Click="Tool_Click" Content="→" FontSize="16" ToolTipService.ToolTip="Arrow" AutomationProperties.Name="Arrow" />
+        <ToggleButton x:Name="LineBtn" Tag="Line" Style="{StaticResource IslandToggle}" Click="Tool_Click" Content="╱" FontSize="15" ToolTipService.ToolTip="Line" AutomationProperties.Name="Line" />
+        <ToggleButton x:Name="AxesBtn" Tag="Axes" Style="{StaticResource IslandToggle}" Click="Tool_Click" Content="┼" FontSize="15" ToolTipService.ToolTip="Coordinate axes" AutomationProperties.Name="Axes" />
+        <Border Width="1" Margin="4,8" Background="{ThemeResource IslandLineBrush}" />
+        <ToggleButton x:Name="PenBtn" Tag="Pen" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Draw (P)" AutomationProperties.Name="Draw">
+          <FontIcon Glyph="&#xEE56;" FontSize="16" />
+        </ToggleButton>
+        <ToggleButton x:Name="HlBtn" Tag="Highlighter" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Highlighter (H)" AutomationProperties.Name="Highlighter">
+          <FontIcon Glyph="&#xE7E6;" FontSize="16" />
+        </ToggleButton>
+        <ToggleButton x:Name="EraserBtn" Tag="Eraser" Style="{StaticResource IslandToggle}" Click="Tool_Click" ToolTipService.ToolTip="Eraser (E)" AutomationProperties.Name="Eraser">
+          <FontIcon Glyph="&#xE75C;" FontSize="16" />
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+
+    <!-- Style of the next shape (or the selection), left. -->
+    <Border x:Name="PropsPanel" Style="{StaticResource Island}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,12,0,0" Padding="12" Width="196">
+      <StackPanel Spacing="12">
+        <StackPanel>
+          <TextBlock Text="Stroke" Style="{StaticResource SectionLabel}" />
+          <StackPanel x:Name="StrokeRow" Orientation="Horizontal" Spacing="3" />
+        </StackPanel>
+        <StackPanel x:Name="BackgroundSection">
+          <TextBlock Text="Background" Style="{StaticResource SectionLabel}" />
+          <StackPanel x:Name="FillRow" Orientation="Horizontal" Spacing="3" />
+        </StackPanel>
+        <StackPanel x:Name="FillSection">
+          <TextBlock Text="Fill" Style="{StaticResource SectionLabel}" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <ToggleButton x:Name="Hachure" Tag="0" Style="{StaticResource OptionToggle}" Click="FillStyle_Click" ToolTipService.ToolTip="Hachure" AutomationProperties.Name="Hachure fill">
+              <Path Data="M2,10 L10,2 M2,16 L16,2 M8,16 L16,8" Stroke="{ThemeResource IslandIconBrush}" StrokeThickness="1.3" />
+            </ToggleButton>
+            <ToggleButton x:Name="CrossHatch" Tag="1" Style="{StaticResource OptionToggle}" Click="FillStyle_Click" ToolTipService.ToolTip="Cross-hatch" AutomationProperties.Name="Cross-hatch fill">
+              <Path Data="M2,10 L10,2 M2,16 L16,2 M8,16 L16,8 M8,2 L16,10 M2,2 L16,16 M2,8 L10,16" Stroke="{ThemeResource IslandIconBrush}" StrokeThickness="1.1" />
+            </ToggleButton>
+            <ToggleButton x:Name="SolidFill" Tag="2" Style="{StaticResource OptionToggle}" Click="FillStyle_Click" ToolTipService.ToolTip="Solid" AutomationProperties.Name="Solid fill">
+              <Rectangle Width="14" Height="14" RadiusX="2" RadiusY="2" Fill="{ThemeResource IslandIconBrush}" />
+            </ToggleButton>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="WidthSection">
+          <TextBlock Text="Stroke width" Style="{StaticResource SectionLabel}" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <ToggleButton x:Name="Thin" Tag="0" Style="{StaticResource OptionToggle}" Click="Width_Click" ToolTipService.ToolTip="Thin" AutomationProperties.Name="Thin stroke">
+              <Rectangle Width="16" Height="1" Fill="{ThemeResource IslandIconBrush}" />
+            </ToggleButton>
+            <ToggleButton x:Name="Bold" Tag="1" Style="{StaticResource OptionToggle}" Click="Width_Click" ToolTipService.ToolTip="Bold" AutomationProperties.Name="Bold stroke">
+              <Rectangle Width="16" Height="2" Fill="{ThemeResource IslandIconBrush}" />
+            </ToggleButton>
+            <ToggleButton x:Name="Heavy" Tag="2" Style="{StaticResource OptionToggle}" Click="Width_Click" ToolTipService.ToolTip="Extra bold" AutomationProperties.Name="Extra bold stroke">
+              <Rectangle Width="16" Height="4" RadiusX="1" RadiusY="1" Fill="{ThemeResource IslandIconBrush}" />
+            </ToggleButton>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="SloppySection">
+          <TextBlock Text="Sloppiness" Style="{StaticResource SectionLabel}" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <ToggleButton x:Name="Architect" Tag="0" Style="{StaticResource OptionToggle}" Click="Sloppy_Click" ToolTipService.ToolTip="Architect" AutomationProperties.Name="Architect">
+              <Path Data="M2,12 C6,4 12,4 16,12" Stroke="{ThemeResource IslandIconBrush}" StrokeThickness="1.3" />
+            </ToggleButton>
+            <ToggleButton x:Name="Artist" Tag="1" Style="{StaticResource OptionToggle}" Click="Sloppy_Click" ToolTipService.ToolTip="Artist" AutomationProperties.Name="Artist">
+              <Path Data="M2,12 C4,4 6,14 9,8 S14,4 16,12" Stroke="{ThemeResource IslandIconBrush}" StrokeThickness="1.3" />
+            </ToggleButton>
+            <ToggleButton x:Name="Cartoonist" Tag="2" Style="{StaticResource OptionToggle}" Click="Sloppy_Click" ToolTipService.ToolTip="Cartoonist" AutomationProperties.Name="Cartoonist">
+              <Path Data="M2,12 C3,2 5,16 7,6 S10,16 12,6 S15,14 16,8" Stroke="{ThemeResource IslandIconBrush}" StrokeThickness="1.3" />
+            </ToggleButton>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Canvas options, top right. -->
+    <Border Style="{StaticResource Island}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Padding="4">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <ToggleButton x:Name="RulerToggle" Style="{StaticResource IslandToggle}" Click="Ruler_Click" ToolTipService.ToolTip="Ruler (R)" AutomationProperties.Name="Ruler">
+          <FontIcon Glyph="&#xED5E;" FontSize="16" />
+        </ToggleButton>
+        <ToggleButton x:Name="GridToggle" Style="{StaticResource IslandToggle}" Click="Grid_Click" ToolTipService.ToolTip="Show grid" AutomationProperties.Name="Show grid">
+          <FontIcon Glyph="&#xE80A;" FontSize="16" />
+        </ToggleButton>
+        <Button x:Name="ThemeButton" Style="{StaticResource IslandButton}" Click="Theme_Click" ToolTipService.ToolTip="Dark or light board" AutomationProperties.Name="Toggle board theme">
+          <FontIcon x:Name="ThemeIcon" Glyph="&#xE706;" FontSize="16" />
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <!-- Zoom and undo, bottom left. -->
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,12">
+      <Border Style="{StaticResource Island}" Padding="4">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button Style="{StaticResource IslandButton}" Click="ZoomOut_Click" Content="−" FontSize="16" ToolTipService.ToolTip="Zoom out (Ctrl+-)" AutomationProperties.Name="Zoom out" />
+          <Button x:Name="ZoomReset" Style="{StaticResource IslandButton}" Width="56" FontSize="13" Click="ZoomReset_Click" ToolTipService.ToolTip="Reset zoom" AutomationProperties.Name="Reset zoom" />
+          <Button Style="{StaticResource IslandButton}" Click="ZoomIn_Click" Content="+" FontSize="16" ToolTipService.ToolTip="Zoom in (Ctrl++)" AutomationProperties.Name="Zoom in" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Island}" Padding="4">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button Style="{StaticResource IslandButton}" Click="Undo_Click" ToolTipService.ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo">
+            <FontIcon Glyph="&#xE7A7;" FontSize="16" />
+          </Button>
+          <Button Style="{StaticResource IslandButton}" Click="Redo_Click" ToolTipService.ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo">
+            <FontIcon Glyph="&#xE7A6;" FontSize="16" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Grid>
+</UserControl>

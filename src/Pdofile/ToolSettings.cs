@@ -2,7 +2,9 @@ using System.Text.Json;
 
 namespace Pdofile;
 
-public enum Tool { Pen, Highlighter, Eraser, Lasso, Hand, Line, Arrow, Rect, Ellipse, Axes }
+public enum Tool { Pen, Highlighter, Eraser, Lasso, Hand, Line, Arrow, Rect, Ellipse, Axes, Diamond }
+
+public enum FillStyle { Hachure, Cross, Solid }
 
 public sealed class ToolSettings
 {
@@ -25,10 +27,20 @@ public sealed class ToolSettings
     public bool AxesFirstQuadrant { get; set; }
     public bool RulerVisible { get; set; }
 
-    public static bool IsShapeTool(Tool t) => t is Tool.Line or Tool.Arrow or Tool.Rect or Tool.Ellipse or Tool.Axes;
+    // Blackboard only: PDF tabs and blackboards each have their own ToolSettings.
+    public const uint NoFill = 0xFFFFFFFF;
+    /// <summary>0 = clean lines, 1 = hand-drawn, 2 = very loose.</summary>
+    public int Sloppiness { get; set; } = 1;
+    public uint FillColor { get; set; } = NoFill;
+    public FillStyle FillStyle { get; set; }
+    public bool BoardGrid { get; set; }
+    public bool BoardDark { get; set; } = true;
+
+    public static bool IsShapeTool(Tool t) => t is Tool.Line or Tool.Arrow or Tool.Rect or Tool.Ellipse or Tool.Axes or Tool.Diamond;
 
     static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     static string FilePath => Path.Combine(AppData, "pdofile", "settings.json");
+    static string BoardFilePath => Path.Combine(AppData, "pdofile", "board-settings.json");
     // Settings written before the app was renamed.
     static string OldFilePath => Path.Combine(AppData, "InkPDF", "settings.json");
 
@@ -46,12 +58,32 @@ public sealed class ToolSettings
         return new ToolSettings();
     }
 
-    public void Save()
+    public static ToolSettings LoadBoard()
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            if (File.Exists(BoardFilePath))
+                return JsonSerializer.Deserialize<ToolSettings>(File.ReadAllText(BoardFilePath)) ?? NewBoard();
+        }
+        catch
+        {
+            // Corrupt settings fall back to defaults.
+        }
+        return NewBoard();
+    }
+
+    static ToolSettings NewBoard() => new() { PenColor = 0xFFFFFF, PenCustomColor = 0xD0BFFF };
+
+    public void Save() => Write(FilePath);
+
+    public void SaveBoard() => Write(BoardFilePath);
+
+    void Write(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(this));
         }
         catch
         {

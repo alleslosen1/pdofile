@@ -15,9 +15,31 @@ internal static class Recovery
 
     static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pdofile", "Recovery");
 
-    static string FileFor(string pdfPath)
+    const string UntitledPrefix = "untitled-board:";
+
+    /// <summary>Journal key for a blackboard that has no file yet; documents with a file use their path.</summary>
+    public static string NewUntitledKey() => UntitledPrefix + Guid.NewGuid().ToString("N");
+
+    /// <summary>Keys of untitled blackboards left behind by a crash.</summary>
+    public static List<string> UntitledBoards()
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(pdfPath).ToLowerInvariant()));
+        try
+        {
+            if (Directory.Exists(Dir))
+                return Directory.GetFiles(Dir, "*.board").Select(f => UntitledPrefix + Path.GetFileNameWithoutExtension(f)).ToList();
+        }
+        catch
+        {
+            // Recovery is best effort.
+        }
+        return [];
+    }
+
+    static string FileFor(string key)
+    {
+        if (key.StartsWith(UntitledPrefix, StringComparison.Ordinal))
+            return Path.Combine(Dir, key[UntitledPrefix.Length..] + ".board");
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(key).ToLowerInvariant()));
         return Path.Combine(Dir, Convert.ToHexString(hash)[..24] + ".ink");
     }
 

@@ -38,16 +38,33 @@ internal static class Win32
     [DllImport("comdlg32.dll", CharSet = CharSet.Unicode)]
     static extern bool GetSaveFileNameW(ref OPENFILENAME ofn);
 
-    const int OFN_OVERWRITEPROMPT = 0x2, OFN_NOCHANGEDIR = 0x8, OFN_PATHMUSTEXIST = 0x800, OFN_FILEMUSTEXIST = 0x1000, OFN_EXPLORER = 0x80000;
+    const int OFN_OVERWRITEPROMPT = 0x2, OFN_ALLOWMULTISELECT = 0x200, OFN_NOCHANGEDIR = 0x8, OFN_PATHMUSTEXIST = 0x800, OFN_FILEMUSTEXIST = 0x1000, OFN_EXPLORER = 0x80000;
 
-    /// <summary>Shows the standard Open/Save dialog for PDF files. Returns null if cancelled.</summary>
-    public static string? PickPdf(IntPtr owner, bool save, string? suggestedPath, string title)
+    const string PdfFilter = "PDF files (*.pdf)\0*.pdf\0\0";
+    const string BoardFilter = "Blackboards (*.pdoboard)\0*.pdoboard\0\0";
+    const string OpenFilter = "PDFs and blackboards (*.pdf;*.pdoboard)\0*.pdf;*.pdoboard\0\0";
+
+    /// <summary>Shows the standard Save dialog for PDF files. Returns null if cancelled.</summary>
+    public static string? PickPdf(IntPtr owner, string? suggestedPath, string title) =>
+        Pick(owner, true, suggestedPath, title, PdfFilter, "pdf")?[0];
+
+    /// <summary>Shows the standard Save dialog for blackboards. Returns null if cancelled.</summary>
+    public static string? PickBoard(IntPtr owner, string? suggestedPath, string title) =>
+        Pick(owner, true, suggestedPath, title, BoardFilter, "pdoboard")?[0];
+
+    /// <summary>Shows the standard Open dialog, allowing several files. Empty if cancelled.</summary>
+    public static string[] PickDocuments(IntPtr owner, string? nearPath, string title) =>
+        Pick(owner, false, nearPath, title, OpenFilter, "pdf") ?? [];
+
+    static string[]? Pick(IntPtr owner, bool save, string? suggestedPath, string title, string filterText, string extension)
     {
-        const int max = 4096;
+        const int max = 65536;   // multi-select returns every chosen name in this buffer
         IntPtr buf = Marshal.AllocHGlobal(max * 2);
-        IntPtr filter = Marshal.StringToHGlobalUni("PDF files (*.pdf)\0*.pdf\0\0");
+        IntPtr filter = Marshal.StringToHGlobalUni(filterText);
         try
         {
+            // Zeroed: the names are read back up to a double NUL.
+            Marshal.Copy(new char[max], 0, buf, max);
             string init = save && suggestedPath != null ? Path.GetFileName(suggestedPath) : "";
             var chars = (init + "\0").ToCharArray();
             Marshal.Copy(chars, 0, buf, chars.Length);
@@ -61,17 +78,30 @@ internal static class Win32
                 nMaxFile = max,
                 lpstrTitle = title,
                 lpstrInitialDir = suggestedPath != null ? Path.GetDirectoryName(suggestedPath) : null,
-                lpstrDefExt = "pdf",
-                Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST),
+                lpstrDefExt = extension,
+                Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST | OFN_ALLOWMULTISELECT),
             };
             bool ok = save ? GetSaveFileNameW(ref ofn) : GetOpenFileNameW(ref ofn);
-            return ok ? Marshal.PtrToStringUni(buf) : null;
+            return ok ? ReadNames(buf) : null;
         }
         finally
         {
             Marshal.FreeHGlobal(buf);
             Marshal.FreeHGlobal(filter);
         }
+    }
+
+    /// <summary>One full path, or (several files) the directory followed by the names, each NUL-terminated.</summary>
+    internal static string[] ReadNames(IntPtr buf)
+    {
+        var parts = new List<string>();
+        IntPtr p = buf;
+        while (Marshal.PtrToStringUni(p) is { Length: > 0 } s)
+        {
+            parts.Add(s);
+            p += (s.Length + 1) * 2;
+        }
+        return parts.Count == 1 ? [parts[0]] : parts.Skip(1).Select(n => Path.Combine(parts[0], n)).ToArray();
     }
 
     [DllImport("user32.dll")]

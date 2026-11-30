@@ -32,15 +32,16 @@ public sealed class PageAffine(Vector2 o, Vector2 u, Vector2 v)
 }
 
 /// <summary>
-/// Owns a PDFium document. PDFium is not thread-safe, so every call runs on one dedicated
-/// worker thread: jobs (open, import, save) first, then page tiles the view currently wants.
+/// Owns a PDFium document. Every call for a document runs on its one dedicated worker thread:
+/// jobs (open, import, save) first, then page tiles the view currently wants. PDFium is not
+/// thread-safe across documents either, so the workers of all open tabs take <see cref="s_pdfium"/>.
 /// </summary>
 public sealed partial class PdfEngine : IDisposable
 {
     public const int TileSize = 512;
     const int MaxOpenPages = 12;
 
-    static readonly object s_initLock = new();
+    static readonly object s_pdfium = new();
     static bool s_initialized;
 
     readonly object _lock = new();
@@ -104,14 +105,7 @@ public sealed partial class PdfEngine : IDisposable
 
     void Load(byte[] bytes)
     {
-        lock (s_initLock)
-        {
-            if (!s_initialized)
-            {
-                FPDF_InitLibrary();
-                s_initialized = true;
-            }
-        }
+        EnsureLibrary();
         // The whole file is kept in memory so the original can be overwritten on save.
         _pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
         _doc = FPDF_LoadMemDocument64(_pin.AddrOfPinnedObject(), (nuint)bytes.Length, null);
@@ -138,6 +132,14 @@ public sealed partial class PdfEngine : IDisposable
         _affine = new PageAffine?[PageCount];
         _imported = new bool[PageCount];
         _parsed = new List<Stroke>?[PageCount];
+    }
+
+    /// <summary>Call with <see cref="s_pdfium"/> held.</summary>
+    static void EnsureLibrary()
+    {
+        if (s_initialized) return;
+        FPDF_InitLibrary();
+        s_initialized = true;
     }
 
     public Task<T> Invoke<T>(Func<T> f)
@@ -197,8 +199,11 @@ public sealed partial class PdfEngine : IDisposable
             }
             try
             {
-                if (job != null) job();
-                else if (_doc != IntPtr.Zero) RenderTile(tile);
+                lock (s_pdfium)
+                {
+                    if (job != null) job();
+                    else if (_doc != IntPtr.Zero) RenderTile(tile);
+                }
             }
             catch (Exception ex)
             {
@@ -206,10 +211,13 @@ public sealed partial class PdfEngine : IDisposable
             }
         }
 
-        foreach (var p in _open.Values) FPDF_ClosePage(p);
-        _open.Clear();
-        if (_doc != IntPtr.Zero) FPDF_CloseDocument(_doc);
-        _doc = IntPtr.Zero;
+        lock (s_pdfium)
+        {
+            foreach (var p in _open.Values) FPDF_ClosePage(p);
+            _open.Clear();
+            if (_doc != IntPtr.Zero) FPDF_CloseDocument(_doc);
+            _doc = IntPtr.Zero;
+        }
         if (_pin.IsAllocated) _pin.Free();
     }
 

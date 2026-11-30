@@ -1,5 +1,4 @@
-using Pdofile.Ink;
-using Pdofile.Pdf;
+using Pdofile.Board;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
@@ -24,22 +23,24 @@ public sealed partial class MainWindow : Window
     static readonly uint[] PenColors = [0x000000, 0x1F3A93, 0xD32F2F, 0x2E7D32];
     static readonly uint[] HlColors = [0xFFF176, 0xA5F5A5, 0xFFB0DA, 0xA0DDFF];
     static readonly Tool[] ShapeCycle = [Tool.Line, Tool.Arrow, Tool.Rect, Tool.Ellipse, Tool.Axes];
+    static readonly Tool[] BoardShapeCycle = [Tool.Rect, Tool.Diamond, Tool.Ellipse, Tool.Arrow, Tool.Line, Tool.Axes];
 
-    readonly ToolSettings _settings = ToolSettings.Load();
+    readonly ToolSettings _pdfSettings = ToolSettings.Load();
+    readonly ToolSettings _boardSettings = ToolSettings.LoadBoard();
+    /// <summary>The settings of the active tab's kind (PDF or blackboard).</summary>
+    ToolSettings _settings;
     readonly DispatcherQueueTimer _recoveryTimer;
     readonly IntPtr _hwnd;
     readonly (ToggleButton btn, Tool tool)[] _toolButtons;
 
-    PdfEngine? _engine;
-    InkStore? _store;
-    string? _path;
-    int _savedVersion;
-    bool _busy, _closeConfirmed, _syncing, _dialogOpen, _started;
+    readonly SemaphoreSlim _dialogGate = new(1, 1);
+    bool _closeConfirmed, _closing, _syncing, _dialogOpen, _started;
     Tool _lastShape = Tool.Line;
 
     public MainWindow()
     {
         InitializeComponent();
+        _settings = _pdfSettings;
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Title = "pdofile";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1400, 950));
@@ -53,14 +54,9 @@ public sealed partial class MainWindow : Window
         ];
         if (ToolSettings.IsShapeTool(_settings.Tool)) _lastShape = _settings.Tool;
 
-        DocView.Settings = _settings;
-        DocView.ViewChanged += (_, _) => UpdateStatus();
-        DocView.InkEdited += (_, _) =>
-        {
-            UpdateTitle();
-            _recoveryTimer!.Stop();
-            _recoveryTimer.Start();
-        };
+        EmptyView.Settings = _pdfSettings;
+        BoardTheme.FitToTheme(_boardSettings);
+        WireBoardUi();
 
         Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKeyDown), true);
         Root.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler(OnKeyUp), true);
@@ -74,8 +70,6 @@ public sealed partial class MainWindow : Window
         SyncToolbar();
         UpdateStatus();
     }
-
-    bool IsDirty => _store != null && _store.Version != _savedVersion;
 
     /// <summary>Completes once the window content is in the visual tree (dialogs need a XamlRoot).</summary>
     Task WhenLoaded()
@@ -106,6 +100,7 @@ public sealed partial class MainWindow : Window
             double scale = TitleBar.XamlRoot?.RasterizationScale ?? 1;
             if (tb.RightInset > 0) CaptionColumn.Width = new GridLength(tb.RightInset / scale);
         };
+        TitleBar.SizeChanged += (_, _) => LimitTabStrip();
     }
 
     async void OnActivated(object sender, WindowActivatedEventArgs args)
@@ -118,216 +113,19 @@ public sealed partial class MainWindow : Window
         var cmd = Environment.GetCommandLineArgs();
         if (cmd.Length >= 5 && cmd[1] == "--selftest")
             await RunSelfTest(cmd[2], cmd[3], cmd[4], cmd.Contains("--keep"));
-        else if (cmd.Length > 1 && File.Exists(cmd[1])) await OpenPath(cmd[1]);
-    }
-
-    // ---- documents -------------------------------------------------------------------------
-
-    async void Open_Click(object sender, RoutedEventArgs e) => await OpenDialog();
-
-    async Task OpenDialog()
-    {
-        var p = Win32.PickPdf(_hwnd, false, _path, "Open PDF");
-        if (p != null) await OpenPath(p);
-    }
-
-    async Task OpenPath(string path)
-    {
-        if (_busy || !await ConfirmUnsaved()) return;
-        _busy = true;
-        try
+        else
         {
-            PdfEngine engine;
-            try
-            {
-                engine = await PdfEngine.OpenAsync(path);
-            }
-            catch (Exception ex)
-            {
-                await ShowMessage("Can't open this PDF", ex.Message);
-                return;
-            }
-            CloseDocument();
-            var store = new InkStore(engine.PageCount);
-            _engine = engine;
-            _store = store;
-            _path = path;
-            _savedVersion = store.Version;
-            DocView.Load(engine, store);
-            EmptyHint.Visibility = Visibility.Collapsed;
-            UpdateTitle();
-            UpdateStatus();
-
-            var rec = Recovery.TryRead(path, engine.PageCount);
-            if (rec is { Count: > 0 })
-            {
-                if (await Ask("Recover unsaved ink?",
-                        "pdofile closed before your last changes to this file were saved. Restore them?", "Restore", "Discard"))
-                {
-                    var groups = new Dictionary<int, int>();
-                    foreach (var (page, strokes) in rec)
-                    {
-                        store.Restore(page, strokes.Select(s =>
-                        {
-                            int g = 0;
-                            if (s.Group != 0 && !groups.TryGetValue(s.Group, out g)) groups[s.Group] = g = Stroke.NewGroup();
-                            return s.Clone(group: g);
-                        }).ToList());
-                    }
-                    engine.PreImport(rec.Keys);
-                    _savedVersion = -1;
-                    UpdateTitle();
-                }
-                else Recovery.Delete(path);
-            }
-            DocView.FocusCanvas();
+            await RecoverUntitledBoards();
+            foreach (var path in cmd.Skip(1).Where(File.Exists)) await OpenPath(path);
         }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    void CloseDocument()
-    {
-        _recoveryTimer.Stop();
-        DocView.Unload();
-        _engine?.Dispose();
-        _engine = null;
-        _store = null;
-        _path = null;
-        EmptyHint.Visibility = Visibility.Visible;
-        UpdateTitle();
-        UpdateStatus();
-    }
-
-    /// <summary>Returns false if the user cancelled.</summary>
-    async Task<bool> ConfirmUnsaved()
-    {
-        if (!IsDirty || _path == null) return true;
-        var result = await ThreeWay("Save changes?", $"Save your ink in \"{Path.GetFileName(_path)}\"?");
-        if (result == ContentDialogResult.Primary) return await Save(null);
-        if (result == ContentDialogResult.Secondary)
-        {
-            Recovery.Delete(_path);
-            _savedVersion = _store?.Version ?? 0;
-            return true;
-        }
-        return false;
-    }
-
-    async void Save_Click(object sender, RoutedEventArgs e) => await Save(null);
-    async void SaveAs_Click(object sender, RoutedEventArgs e) => await SaveAs();
-
-    async Task SaveAs()
-    {
-        if (_path == null) return;
-        var p = Win32.PickPdf(_hwnd, true, _path, "Save PDF as");
-        if (p != null) await Save(p);
-    }
-
-    async Task<bool> Save(string? target)
-    {
-        if (_engine == null || _store == null || _path == null || _busy) return false;
-        _busy = true;
-        string path = target ?? _path;
-        try
-        {
-            var (strokes, ack) = _store.SnapshotForSave();
-            int version = _store.Version;
-            var bytes = await _engine.BuildPdfAsync(strokes, ack);
-            await Task.Run(() => FileUtil.WriteAtomic(path, bytes));
-            Recovery.Delete(_path);
-            _path = path;
-            _savedVersion = version;
-            UpdateTitle();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            string hint = ex is IOException or UnauthorizedAccessException
-                ? "\n\nIf the file is open in another program, close it there and try again, or use Save as."
-                : "";
-            await ShowMessage("Couldn't save", ex.Message + hint);
-            return false;
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    async void Export_Click(object sender, RoutedEventArgs e)
-    {
-        if (_engine == null || _store == null || _path == null || _busy) return;
-        string suggested = Path.Combine(Path.GetDirectoryName(_path) ?? "", Path.GetFileNameWithoutExtension(_path) + " (annotated).pdf");
-        var p = Win32.PickPdf(_hwnd, true, suggested, "Export flattened copy");
-        if (p == null) return;
-        if (string.Equals(Path.GetFullPath(p), Path.GetFullPath(_path), StringComparison.OrdinalIgnoreCase))
-        {
-            await ShowMessage("Choose another name", "The flattened copy can't replace the file you're editing.");
-            return;
-        }
-        _busy = true;
-        try
-        {
-            var (strokes, ack) = _store.SnapshotForSave();
-            var bytes = await _engine.BuildPdfAsync(strokes, ack);
-            await _engine.ExportFlattenedAsync(bytes, p);
-            await ShowMessage("Exported", $"Saved a flattened copy to:\n{p}");
-        }
-        catch (Exception ex)
-        {
-            await ShowMessage("Couldn't export", ex.Message);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    void WriteRecovery()
-    {
-        if (!IsDirty || _store == null || _path == null) return;
-        var data = Recovery.Snapshot(_store);
-        var path = _path;
-        _ = Task.Run(() => Recovery.Write(path, data));
-    }
-
-    async void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
-    {
-        _settings.Save();
-        if (_closeConfirmed || !IsDirty)
-        {
-            CloseDocument();
-            return;
-        }
-        e.Cancel = true;
-        if (await ConfirmUnsaved())
-        {
-            _closeConfirmed = true;
-            Close();
-        }
-    }
-
-    void Root_DragOver(object sender, DragEventArgs e)
-    {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems)) e.AcceptedOperation = DataPackageOperation.Copy;
-    }
-
-    async void Root_Drop(object sender, DragEventArgs e)
-    {
-        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
-        var items = await e.DataView.GetStorageItemsAsync();
-        var pdf = items.OfType<StorageFile>().FirstOrDefault(f => f.FileType.Equals(".pdf", StringComparison.OrdinalIgnoreCase));
-        if (pdf != null) await OpenPath(pdf.Path);
     }
 
     // ---- dialogs -----------------------------------------------------------------------
 
     async Task<ContentDialogResult> ShowDialog(ContentDialog d)
     {
-        if (_dialogOpen) return ContentDialogResult.None;
+        // Dialogs queue up: only one can be open, and answers such as "recover?" mustn't be skipped.
+        await _dialogGate.WaitAsync();
         _dialogOpen = true;
         try
         {
@@ -338,6 +136,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             _dialogOpen = false;
+            _dialogGate.Release();
         }
     }
 
@@ -443,6 +242,7 @@ public sealed partial class MainWindow : Window
         AxesGridSwitch.IsOn = _settings.AxesGrid;
         AxesQuadSwitch.IsOn = _settings.AxesFirstQuadrant;
         _syncing = false;
+        if (OnBoard) SyncBoard();
     }
 
     void SetSlider(double min, double max, double step, double value)
@@ -485,11 +285,13 @@ public sealed partial class MainWindow : Window
     static Windows.UI.Color ToColor(uint c) => ColorHelper.FromArgb(255, (byte)(c >> 16), (byte)(c >> 8), (byte)c);
     static uint FromColor(Windows.UI.Color c) => ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
 
+    uint[] CurrentPenColors => OnBoard ? BoardTheme.StrokesFor(_settings.BoardDark) : PenColors;
+
     void BuildSwatches()
     {
         Swatches.Children.Clear();
         bool hl = _settings.Tool == Tool.Highlighter;
-        var colors = hl ? HlColors : PenColors;
+        var colors = hl ? HlColors : CurrentPenColors;
         uint current = hl ? _settings.HlColor : _settings.PenColor;
         // A colour picked before (e.g. from an older palette) lives in the custom slot.
         if (!colors.Contains(current))
@@ -599,6 +401,7 @@ public sealed partial class MainWindow : Window
     void UpdateStatus()
     {
         NavPanel.Visibility = DocView.HasDocument ? Visibility.Visible : Visibility.Collapsed;
+        if (OnBoard) BoardUi.SetZoom(DocView.ZoomPercent);
         if (!DocView.HasDocument)
         {
             PageLabel.Text = "";
@@ -610,9 +413,9 @@ public sealed partial class MainWindow : Window
         ZoomLabel.Text = $"{DocView.ZoomPercent:0}%";
     }
 
-    void PrevPage_Click(object sender, RoutedEventArgs e) => DocView.GoToPage(DocView.CurrentPage - 1);
-    void NextPage_Click(object sender, RoutedEventArgs e) => DocView.GoToPage(DocView.CurrentPage + 1);
-    void Exit_Click(object sender, RoutedEventArgs e) => Close();
+    void PrevPage_Click(object sender, RoutedEventArgs e) => DocView.StepPage(-1);
+    void NextPage_Click(object sender, RoutedEventArgs e) => DocView.StepPage(1);
+    async void Exit_Click(object sender, RoutedEventArgs e) => await ExitApp();
 
     void PageBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -630,13 +433,6 @@ public sealed partial class MainWindow : Window
     }
 
     void PageBox_LostFocus(object sender, RoutedEventArgs e) => UpdateStatus();
-
-    void UpdateTitle()
-    {
-        DocTab.Visibility = _path == null ? Visibility.Collapsed : Visibility.Visible;
-        TabTitle.Text = _path == null ? "" : $"{Path.GetFileName(_path)}{(IsDirty ? "  ●" : "")}";
-        Title = _path == null ? "pdofile" : $"{(IsDirty ? "● " : "")}{Path.GetFileName(_path)} — pdofile";
-    }
 
     // ---- keyboard ------------------------------------------------------------------------
 
@@ -659,6 +455,9 @@ public sealed partial class MainWindow : Window
             switch (k)
             {
                 case VirtualKey.O: await OpenDialog(); break;
+                case VirtualKey.N: await NewBoard(); break;
+                case VirtualKey.W: await CloseActive(); break;
+                case VirtualKey.Tab: CycleTab(shift ? -1 : 1); break;
                 case VirtualKey.S: if (shift) await SaveAs(); else await Save(null); break;
                 case VirtualKey.Z: if (shift) DocView.Redo(); else DocView.Undo(); break;
                 case VirtualKey.Y: DocView.Redo(); break;
@@ -689,16 +488,19 @@ public sealed partial class MainWindow : Window
             case VirtualKey.L: SetTool(Tool.Lasso); break;
             case VirtualKey.V: SetTool(Tool.Hand); break;
             case VirtualKey.S:
+            {
+                var cycle = OnBoard ? BoardShapeCycle : ShapeCycle;
                 SetTool(ToolSettings.IsShapeTool(_settings.Tool)
-                    ? ShapeCycle[(Array.IndexOf(ShapeCycle, _settings.Tool) + 1) % ShapeCycle.Length]
-                    : _lastShape);
+                    ? cycle[(Array.IndexOf(cycle, _settings.Tool) + 1) % cycle.Length]
+                    : cycle.Contains(_lastShape) ? _lastShape : cycle[0]);
                 break;
+            }
             case VirtualKey.R: ToggleRuler(); break;
             case >= VirtualKey.Number1 and <= VirtualKey.Number5:
             {
                 int i = k - VirtualKey.Number1;
                 bool hl = _settings.Tool == Tool.Highlighter;
-                var colors = hl ? HlColors : PenColors;
+                var colors = hl ? HlColors : CurrentPenColors;
                 PickColor(i < colors.Length ? colors[i] : hl ? _settings.HlCustomColor : _settings.PenCustomColor);
                 break;
             }
@@ -709,6 +511,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.PageUp: DocView.ScrollByScreens(-1); break;
             case VirtualKey.Down: DocView.ScrollByScreens(0.15f); break;
             case VirtualKey.Up: DocView.ScrollByScreens(-0.15f); break;
+            case VirtualKey.Right: DocView.StepPage(1); break;
+            case VirtualKey.Left: DocView.StepPage(-1); break;
             case VirtualKey.Home: DocView.ScrollToEnd(false); break;
             case VirtualKey.End: DocView.ScrollToEnd(true); break;
             case (VirtualKey)219: StepSize(-1); break;   // [

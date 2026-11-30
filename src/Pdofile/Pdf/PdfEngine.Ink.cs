@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Pdofile.Board;
 using Pdofile.Ink;
 using static Pdofile.Pdf.Native;
 
@@ -188,6 +189,12 @@ public sealed unsafe partial class PdfEngine
 
     public Task ExportFlattenedAsync(byte[] pdf, string path) => Invoke(() =>
     {
+        WriteFlattened(pdf, path);
+        return 0;
+    });
+
+    static void WriteFlattened(byte[] pdf, string path)
+    {
         var pin = GCHandle.Alloc(pdf, GCHandleType.Pinned);
         IntPtr doc = FPDF_LoadMemDocument64(pin.AddrOfPinnedObject(), (nuint)pdf.Length, null);
         try
@@ -210,7 +217,47 @@ public sealed unsafe partial class PdfEngine
             if (doc != IntPtr.Zero) FPDF_CloseDocument(doc);
             pin.Free();
         }
-        return 0;
+    }
+
+    /// <summary>
+    /// Writes a blackboard as a one-page PDF cropped to its content, for white paper: ink from a dark
+    /// board is converted so light chalk prints dark. Pages larger than PDF allows are scaled down.
+    /// </summary>
+    public static Task ExportBoardAsync(IReadOnlyCollection<Stroke> strokes, string path, bool fromDarkBoard) => Task.Run(() =>
+    {
+        const float margin = 24, maxPage = 14400;
+        var box = Box.Empty;
+        foreach (var s in strokes) box.Include(s.Bounds);
+        box = box.Inflate(margin);
+        float scale = MathF.Min(1, maxPage / MathF.Max(box.Width, box.Height));
+        float w = box.Width * scale, h = box.Height * scale;
+        var place = Matrix3x2.CreateTranslation(-box.MinX, -box.MinY) * Matrix3x2.CreateScale(scale);
+        var aff = new PageAffine(new Vector2(0, h), new Vector2(1, 0), new Vector2(0, -1));
+        var list = strokes.Select(s => fromDarkBoard && s.Kind == StrokeKind.Pen ? s.Clone(color: BoardTheme.ForPaper(s.Color)) : s).ToList();
+        list.Sort((x, y) => x.Kind != y.Kind
+            ? (x.Kind == StrokeKind.Highlighter ? -1 : 1)
+            : x.Seq.CompareTo(y.Seq));
+
+        lock (s_pdfium)
+        {
+            EnsureLibrary();
+            IntPtr doc = FPDF_CreateNewDocument();
+            if (doc == IntPtr.Zero) throw new IOException("PDFium couldn't create a document.");
+            try
+            {
+                IntPtr page = FPDFPage_New(doc, 0, w, h);
+                if (page == IntPtr.Zero) throw new IOException("PDFium couldn't create a page.");
+                foreach (var s in list) WriteStroke(page, aff, s.Transformed(place));
+                FPDF_ClosePage(page);
+                var ms = new MemoryStream();
+                SaveDoc(doc, ms);
+                WriteFlattened(ms.ToArray(), path);
+            }
+            finally
+            {
+                FPDF_CloseDocument(doc);
+            }
+        }
     });
 
     static void WriteStroke(IntPtr page, PageAffine aff, Stroke s)

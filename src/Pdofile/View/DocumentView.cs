@@ -37,6 +37,7 @@ public sealed partial class DocumentView : Grid
     // (_offX, _offY) = document point at the top-left pixel.
     float _px = 1, _offX, _offY;
     bool _fitWidth = true;
+    bool _suspended;
 
     public ToolSettings Settings { get; set; } = new();
     public UndoStack History { get; } = new();
@@ -64,7 +65,7 @@ public sealed partial class DocumentView : Grid
         _holdTimer.Tick += (_, _) => OnHoldTick();
     }
 
-    public bool HasDocument => _engine != null;
+    public bool HasDocument => _store != null;
     public int PageCount => _engine?.PageCount ?? 0;
     public bool HasSelection => _sel != null;
 
@@ -137,6 +138,7 @@ public sealed partial class DocumentView : Grid
         _tileDpi = 0;   // next frame re-applies the DPI to the new engine
         _engine = null;
         _store = null;
+        _board = false;
         History.Clear();
         Invalidate();
     }
@@ -205,7 +207,12 @@ public sealed partial class DocumentView : Grid
 
     void Clamp()
     {
-        if (_engine == null) return;
+        if (_store == null) return;
+        if (_board)
+        {
+            ClampBoard();
+            return;
+        }
         float vw = ViewW / _px, vh = ViewH / _px, m = MarginPx / _px;
         if (_docW + 2 * m <= vw) _offX = -(vw - _docW) / 2;
         else _offX = Math.Clamp(_offX, -m, _docW + m - vw);
@@ -246,14 +253,24 @@ public sealed partial class DocumentView : Grid
 
     public void FitWidth()
     {
-        if (_engine == null) return;
+        if (_store == null) return;
+        if (_board)
+        {
+            FitBoard();
+            return;
+        }
         _fitWidth = true;
         SetPx((ViewW - 2 * MarginPx) / _docW, new Vector2(ViewW / 2f, 0));
     }
 
     void OnResized()
     {
-        if (_engine == null) return;
+        if (_store == null) return;
+        if (_boardNeedsFit && ViewW > 1)
+        {
+            _boardNeedsFit = false;
+            FitBoard();
+        }
         if (_fitWidth) FitWidth();
         else Clamp();
         if (_ruler.Placed)
@@ -267,15 +284,40 @@ public sealed partial class DocumentView : Grid
     {
         if (_engine == null) return;
         index = Math.Clamp(index, 0, PageCount - 1);
-        _offY = _pageTop[index] - MarginPx / _px;
+        _offY = AlignedOffset(index);
         Clamp();
         Invalidate();
         RaiseView();
     }
 
-    public void ScrollByScreens(float screens)
+    /// <summary>
+    /// Snaps to the next (+1) or previous (-1) page top. Going back from part-way down a page
+    /// first returns to the top of that page.
+    /// </summary>
+    public void StepPage(int direction)
     {
         if (_engine == null) return;
+        float eps = 1 / _px;
+        int target = -1;
+        if (direction > 0)
+        {
+            for (int i = 0; i < _pageTop.Length && target < 0; i++)
+                if (AlignedOffset(i) > _offY + eps) target = i;
+        }
+        else
+        {
+            for (int i = _pageTop.Length - 1; i >= 0 && target < 0; i--)
+                if (AlignedOffset(i) < _offY - eps) target = i;
+        }
+        if (target >= 0) GoToPage(target);
+    }
+
+    /// <summary>The scroll offset that puts page i's top just below the top margin.</summary>
+    float AlignedOffset(int i) => _pageTop[i] - MarginPx / _px;
+
+    public void ScrollByScreens(float screens)
+    {
+        if (_store == null) return;
         _offY += screens * ViewH * 0.9f / _px;
         Clamp();
         Invalidate();
@@ -343,6 +385,41 @@ public sealed partial class DocumentView : Grid
 
     public void RefreshOverlay() => Invalidate();
 
+    /// <summary>Completes once the canvas is in the visual tree, so its size and DPI are known.</summary>
+    public Task WhenReady()
+    {
+        if (_canvas.IsLoaded) return Task.CompletedTask;
+        var tcs = new TaskCompletionSource();
+        _canvas.Loaded += (_, _) => tcs.TrySetResult();
+        return tcs.Task;
+    }
+
+    /// <summary>The tab went to the background: stop rendering and give back its tile memory.</summary>
+    public void Suspend()
+    {
+        // A draw already queued would otherwise ask the engine for this tab's tiles again.
+        _suspended = true;
+        if (_g != Gesture.None) EndGesture();
+        SpaceDown = false;
+        _hoverOn = false;
+        _engine?.SetWanted(new List<TileKey>());
+        ResetTiles();
+    }
+
+    public void Resume()
+    {
+        _suspended = false;
+        ToolChanged();
+        RaiseView();
+    }
+
+    /// <summary>Lets go of everything before the view is thrown away with its tab.</summary>
+    public void Release()
+    {
+        Unload();
+        _canvas.RemoveFromVisualTree();
+    }
+
     // ---- self-test hooks -------------------------------------------------------------------
 
     internal InkStore? Store => _store;
@@ -365,6 +442,16 @@ public sealed partial class DocumentView : Grid
 
     internal void TestCommit(List<Stroke> strokes) => Commit(strokes);
 
+    /// <summary>Runs a shape drag between two page points through the same gesture code a pointer does.</summary>
+    internal void TestDragShape(Vector2 from, Vector2 to)
+    {
+        Vector2 Screen(Vector2 p) => Vector2.Transform(p, PageMatrix(0));
+        BeginShape(Screen(from));
+        MoveShape(Screen((from + to) / 2));
+        MoveShape(Screen(to));
+        EndGesture();
+    }
+
     /// <summary>Erases a page-space segment the same way a pointer drag does; returns the change size.</summary>
     internal (int removed, int added) TestErase(int page, Vector2 a, Vector2 b, float radiusPt, ChangeBuilder cb)
     {
@@ -374,4 +461,6 @@ public sealed partial class DocumentView : Grid
     }
 
     internal void TestPushChange(InkChange c) => History.Push(c);
+
+    internal bool TestPageAtTop(int page) => MathF.Abs(_offY - AlignedOffset(page)) < 0.01f;
 }

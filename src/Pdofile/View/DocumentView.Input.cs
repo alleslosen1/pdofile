@@ -1,4 +1,5 @@
 using System.Numerics;
+using Pdofile.Board;
 using Pdofile.Ink;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -75,7 +76,7 @@ public sealed partial class DocumentView
 
     void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (_engine == null || _store == null) return;
+        if (_store == null) return;
         _canvas.Focus(FocusState.Pointer);
         e.Handled = true;
         if (_g != Gesture.None) return;   // ignore a second pointer while one is active
@@ -160,7 +161,7 @@ public sealed partial class DocumentView
 
     void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_engine == null) return;
+        if (_store == null) return;
         var cur = e.GetCurrentPoint(_canvas);
         var pos = ToPx(cur.Position);
         _hover = pos;
@@ -245,7 +246,7 @@ public sealed partial class DocumentView
             case Gesture.Lasso: EndLasso(); break;
             case Gesture.Shape:
             case Gesture.RulerLine:
-                if (_preview != null && _preview.Count > 0 && _preview[0].Bounds.Width + _preview[0].Bounds.Height > 3 / _px * 4)
+                if (_preview != null && _preview.Count > 0 && PreviewExtent(_preview) > 3 / _px * 4)
                     CommitShapes(_preview);
                 _preview = null;
                 break;
@@ -257,6 +258,14 @@ public sealed partial class DocumentView
     }
 
     static float AngleOf(Vector2 v) => MathF.Atan2(v.Y, v.X);
+
+    /// <summary>Width + height of a whole shape; its first stroke can be just one small piece of it.</summary>
+    static float PreviewExtent(List<Stroke> shape)
+    {
+        var b = Box.Empty;
+        foreach (var s in shape) b.Include(s.Bounds);
+        return b.Width + b.Height;
+    }
 
     // ---- pen ---------------------------------------------------------------------------
 
@@ -418,12 +427,16 @@ public sealed partial class DocumentView
         _gPage = NearestPage(pos);
         _shapeStart = ToPage(_gPage, pos);
         _preview = null;
+        _roughSeed = Random.Shared.Next();
     }
 
     void MoveShape(Vector2 pos)
     {
         var p = ToPage(_gPage, pos);
-        _preview = Shapes.FromDrag(Settings.Tool, _gPage, _shapeStart, p, IsKeyDown(VirtualKey.Shift), Settings, Settings.PenWidth / 2, Settings.PenColor);
+        bool shift = IsKeyDown(VirtualKey.Shift);
+        _preview = _board
+            ? RoughShapes.FromDrag(Settings.Tool, _gPage, _shapeStart, p, shift, Settings, _roughSeed)
+            : Shapes.FromDrag(Settings.Tool, _gPage, _shapeStart, p, shift, Settings, Settings.PenWidth / 2, Settings.PenColor);
     }
 
     void BeginRulerLine(Vector2 pos, int side)
@@ -623,7 +636,14 @@ public sealed partial class DocumentView
     public void RecolorSelection(uint color)
     {
         if (_sel == null) return;
-        ReplaceSelection(_sel.Strokes.Select(s => s.Kind == StrokeKind.Pen && s.Color != 0xBDBDBD ? s.Clone(color: color) : s.Clone()).ToList());
+        ReplaceSelection(_sel.Strokes.Select(s => s.Kind == StrokeKind.Pen && s.Color != 0xBDBDBD && !s.IsFill ? s.Clone(color: color) : s.Clone()).ToList());
+    }
+
+    /// <summary>Recolours only the hatching of the selected blackboard shapes.</summary>
+    public void RecolorSelectionFill(uint color)
+    {
+        if (_sel == null || !_sel.Strokes.Any(s => s.IsFill)) return;
+        ReplaceSelection(_sel.Strokes.Select(s => s.IsFill ? s.Clone(color: color) : s.Clone()).ToList());
     }
 
     public void CopySelection()
@@ -705,7 +725,7 @@ public sealed partial class DocumentView
 
     void OnWheel(object sender, PointerRoutedEventArgs e)
     {
-        if (_engine == null) return;
+        if (_store == null) return;
         e.Handled = true;
         var pt = e.GetCurrentPoint(_canvas);
         var pos = ToPx(pt.Position);
@@ -737,7 +757,7 @@ public sealed partial class DocumentView
     void UpdateCursor(Vector2 pos)
     {
         var shape = InputSystemCursorShape.Cross;
-        if (_engine == null) shape = InputSystemCursorShape.Arrow;
+        if (_store == null) shape = InputSystemCursorShape.Arrow;
         else if (Settings.RulerVisible && _ruler.HitBody(pos)) shape = InputSystemCursorShape.SizeAll;
         else if (_sel != null && HitSelection(pos) != TransformMode.None) shape = InputSystemCursorShape.SizeAll;
         else if (Settings.Tool == Tool.Hand || SpaceDown || _g == Gesture.Pan) shape = InputSystemCursorShape.Hand;

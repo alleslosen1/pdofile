@@ -20,6 +20,8 @@ public sealed class Stroke
     /// <summary>0xRRGGBB.</summary>
     public uint Color { get; init; }
     public bool Smooth { get; init; } = true;
+    /// <summary>Part of a shape's fill (blackboard hatching), so recolouring the outline leaves it alone.</summary>
+    public bool IsFill { get; init; }
     /// <summary>Strokes sharing a non-zero group (e.g. the parts of an arrow) are selected together.</summary>
     public int Group { get; init; }
     /// <summary>Z-order. Pieces produced by erasing keep their parent's value.</summary>
@@ -74,6 +76,7 @@ public sealed class Stroke
         Kind = Kind,
         Color = color ?? Color,
         Smooth = Smooth,
+        IsFill = IsFill,
         Group = group ?? Group,
         Seq = seq ?? Seq,
     };

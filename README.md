@@ -11,6 +11,10 @@ write and fix equations, draw graphs and shapes, then hand the annotated PDF to 
 - **Lasso** — select ink to move, resize, rotate, recolour, copy or delete.
 - **Dark interface** — Acrobat-style dark theme: tools on a left rail, page and zoom controls on a right rail.
 - **Ruler** — drag it anywhere, rotate it, and draw along its edge for straight lines.
+- **Tabs** — open several PDFs and blackboards side by side, each with its own zoom, undo and unsaved state.
+- **Blackboard** — an Excalidraw-style canvas in its own tab: hand-drawn shapes, hatched fills, dark or
+  white board, optional grid, chalk colours on the dark board. Saved as a `.pdoboard` file, or exported
+  as a PDF for students (a dark board's colours are converted for white paper).
 - **Standard PDFs** — ink is saved as normal PDF ink annotations, so it shows up in Acrobat, Edge,
   Chrome and other readers. *Export flattened copy* bakes the ink into the pages for sharing.
 - **Safe** — unsaved ink is journalled in the background and offered back after a crash.
@@ -33,18 +37,21 @@ so pen pressure reaches the app.
 
 ## Using it
 
-Open a PDF with the button, **Ctrl+O**, or by dropping a file on the window.
+Open PDFs with the button, **Ctrl+O**, or by dropping files on the window; each opens in its own tab.
+Start a blackboard with **Ctrl+N** or the **+** next to the tabs.
 
 | Action | How |
 |---|---|
 | Erase | Eraser tool (**E**), the pen's eraser end, the pen's side button, or the right mouse button |
 | Pan / zoom | Mouse wheel, **Space**+drag, middle mouse button; **Ctrl**+wheel to zoom, **Ctrl+0** fit width |
+| Pages | **→** next page, **←** previous page (snaps to the page's top; from part-way down a page, **←** goes to its top) |
 | Tools | **P** pen · **H** highlighter · **E** eraser (**Shift+E** whole strokes) · **L** lasso · **S** shapes · **R** ruler · **V** pan |
 | Straight line | Hold **Shift** while drawing (snaps to 0° / 45° / 90° within 3°) |
 | Colours | **1–4** black, dark blue, red, green · **5** custom colour (palette button opens the colour wheel) |
 | Size | **[** and **]** |
 | Edit | **Ctrl+Z / Ctrl+Y** undo/redo · **Ctrl+C / X / V / D** copy, cut, paste, duplicate · **Ctrl+A** select all · **Delete** |
 | Save | **Ctrl+S** (overwrites the file) · **Ctrl+Shift+S** save as |
+| Tabs | **Ctrl+Tab / Ctrl+Shift+Tab** switch · **Ctrl+W** or middle-click close · **Ctrl+N** new blackboard |
 
 Crashes are logged to `%LOCALAPPDATA%\pdofile\crash.log`.
 
@@ -111,6 +118,12 @@ Input ─► Tool (pen / highlighter / eraser / lasso / shapes / ruler)
   file and swapped in atomically.
 - **Safety** — unsaved ink is journalled to `%LOCALAPPDATA%\pdofile\Recovery` a few seconds after
   each change and offered back on the next open.
+- **Tabs** — each tab has its own view, ink store and undo. A background tab stops rendering and gives
+  back its tiles. Each document keeps its own worker thread, and a process-wide lock keeps them out of
+  PDFium at the same time.
+- **Blackboard** — one 40,000 pt square page with no PDF behind it, so every ink tool works unchanged.
+  Sketchy shapes and hatch fills are generated as ordinary strokes. Ink is drawn in exactly the colour
+  picked; exporting a dark board maps colours with Excalidraw's dark-mode filter, so white prints black.
 
 **Stack.** C# / .NET 10, WinUI 3 (Windows App SDK 2.x — WinUI + Foundation components only), Win2D,
 PDFium (bblanchon/pdfium-binaries). Windows-native was chosen for the best pen latency and tablet support.
@@ -124,6 +137,9 @@ recordings.
 partial and whole-stroke eraser (pen eraser tip / side button / right mouse), shapes and coordinate axes,
 hold-to-straighten and Shift lines, lasso transform and recolour, ruler, undo/redo, colours with a
 colour wheel, save / save as / flattened export, crash recovery, keyboard shortcuts.
+
+**Added since** — tabs and the blackboard. Blackboard shapes are strokes once drawn, not re-editable
+objects, and the blackboard has no text tool.
 
 **Out of scope** — editing PDF text, forms, digital signatures, OCR, password-protected files,
 cloud sync, handwriting-to-LaTeX, macOS / Linux / iPad.

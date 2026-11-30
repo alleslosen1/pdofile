@@ -14,7 +14,7 @@ public static class InkCodec
     {
         o.Add(Version);
         o.Add((byte)s.Kind);
-        o.Add((byte)(s.Smooth ? 1 : 0));
+        o.Add((byte)((s.Smooth ? 1 : 0) | (s.IsFill ? 2 : 0)));
         WriteVar(o, s.Color);
         WriteVar(o, (uint)s.Group);
         WriteVar(o, (uint)s.Points.Length);
@@ -33,7 +33,7 @@ public static class InkCodec
     {
         if (pos >= d.Length || d[pos++] != Version) throw new FormatException("Unknown ink version.");
         var kind = (StrokeKind)d[pos++];
-        bool smooth = d[pos++] != 0;
+        byte flags = d[pos++];
         uint color = ReadVar(d, ref pos);
         int group = (int)ReadVar(d, ref pos);
         int count = (int)ReadVar(d, ref pos);
@@ -47,7 +47,7 @@ public static class InkCodec
             pr += ReadZig(d, ref pos);
             pts[i] = new InkPoint(px / Q, py / Q, MathF.Max(0.05f, pr / Q));
         }
-        return new Stroke { Page = page, Points = pts, Kind = kind, Smooth = smooth, Color = color & 0xFFFFFF, Group = group };
+        return new Stroke { Page = page, Points = pts, Kind = kind, Smooth = (flags & 1) != 0, IsFill = (flags & 2) != 0, Color = color & 0xFFFFFF, Group = group };
     }
 
     public static string ToBase64(Stroke s)

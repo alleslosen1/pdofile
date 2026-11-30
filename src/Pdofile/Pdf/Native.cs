@@ -31,6 +31,8 @@ internal static unsafe class Native
     [DllImport(Lib)] public static extern int FPDF_GetPageSizeByIndexF(IntPtr doc, int index, out FS_SIZEF size);
     [DllImport(Lib)] public static extern IntPtr FPDF_LoadPage(IntPtr doc, int index);
     [DllImport(Lib)] public static extern void FPDF_ClosePage(IntPtr page);
+    [DllImport(Lib)] public static extern IntPtr FPDF_CreateNewDocument();
+    [DllImport(Lib)] public static extern IntPtr FPDFPage_New(IntPtr doc, int index, double width, double height);
     [DllImport(Lib)] public static extern int FPDF_SaveAsCopy(IntPtr doc, void* fileWrite, uint flags);
 
     [DllImport(Lib)] public static extern IntPtr FPDFBitmap_CreateEx(int width, int height, int format, IntPtr firstScan, int stride);

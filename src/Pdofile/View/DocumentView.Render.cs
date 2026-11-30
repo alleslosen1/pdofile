@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Pdofile.Board;
 using Pdofile.Ink;
 using Pdofile.Pdf;
 using Microsoft.Graphics.Canvas;
@@ -109,8 +110,8 @@ public sealed partial class DocumentView
     void DrawFrame(CanvasControl sender, CanvasDrawingSession ds)
     {
         ds.Units = CanvasUnits.Pixels;
-        ds.Clear(BgColor);
-        if (_engine == null || _store == null) return;
+        ds.Clear(_board ? BoardTheme.Background(Settings.BoardDark) : BgColor);
+        if (_store == null || _suspended) return;
         _frame++;
         _frameClock.Restart();
         _inkPending = false;
@@ -121,18 +122,22 @@ public sealed partial class DocumentView
             // Tiles must match the screen DPI to be drawn pixel-for-pixel.
             ResetTiles();
             _tileDpi = sender.Dpi;
-            _engine.Dpi = _tileDpi;
+            if (_engine != null) _engine.Dpi = _tileDpi;
         }
         int level = Level;
         var wanted = new List<(TileKey key, float prio)>();
-        var (first, last) = VisiblePages();
         bool all = true;
-        for (int i = first; i <= last; i++) all &= DrawPage(ds, dev, i, level, wanted);
+        if (_board) DrawBoard(ds, dev, level);
+        else
+        {
+            var (first, last) = VisiblePages();
+            for (int i = first; i <= last; i++) all &= DrawPage(ds, dev, i, level, wanted);
+        }
         if (all) _fallbackLevel = level;
         if (_inkPending) Invalidate();   // keep going next frame
         else _inkFallbackLevel = level;
         wanted.Sort((a, b) => a.prio.CompareTo(b.prio));
-        _engine.SetWanted(wanted.Select(w => w.key).ToList());
+        _engine?.SetWanted(wanted.Select(w => w.key).ToList());
 
         DrawSelection(ds, dev);
         DrawWet(ds, dev);
@@ -366,8 +371,8 @@ public sealed partial class DocumentView
 
     void Evict()
     {
-        var tiles = _engine!.Tiles;
-        if (tiles.Count > MaxPdfTiles)
+        var tiles = _engine?.Tiles;
+        if (tiles != null && tiles.Count > MaxPdfTiles)
         {
             var victims = new List<(TileKey k, long used)>();
             foreach (var k in tiles.Keys)
@@ -485,6 +490,7 @@ public sealed partial class DocumentView
 
     static readonly CanvasStrokeStyle Dashed = new() { DashStyle = CanvasDashStyle.Dash };
     static readonly Color Accent = ColorHelper.FromArgb(255, 0x1A, 0x73, 0xE8);
+    Color SelectionColor => _board ? BoardTheme.Accent : Accent;
 
     void DrawLasso(CanvasDrawingSession ds, CanvasDevice dev)
     {
@@ -496,7 +502,7 @@ public sealed partial class DocumentView
         pb.EndFigure(CanvasFigureLoop.Open);
         using var g = CanvasGeometry.CreatePath(pb);
         ds.DrawGeometry(g, Colors.White, 3 * Dpi);
-        ds.DrawGeometry(g, Accent, 1.5f * Dpi, Dashed);
+        ds.DrawGeometry(g, SelectionColor, 1.5f * Dpi, Dashed);
     }
 
     void DrawSelection(CanvasDrawingSession ds, CanvasDevice dev)
@@ -509,19 +515,19 @@ public sealed partial class DocumentView
         using (var g = CanvasGeometry.CreatePolygon(dev, c))
         {
             ds.DrawGeometry(g, Colors.White, 3 * Dpi);
-            ds.DrawGeometry(g, Accent, 1.5f * Dpi, Dashed);
+            ds.DrawGeometry(g, SelectionColor, 1.5f * Dpi, Dashed);
         }
         if (_g == Gesture.Transform) return;
         float h = 5 * Dpi;
         foreach (var p in c)
         {
             ds.FillRectangle(p.X - h, p.Y - h, 2 * h, 2 * h, Colors.White);
-            ds.DrawRectangle(p.X - h, p.Y - h, 2 * h, 2 * h, Accent, 1.5f * Dpi);
+            ds.DrawRectangle(p.X - h, p.Y - h, 2 * h, 2 * h, SelectionColor, 1.5f * Dpi);
         }
         var knob = RotateKnob(c);
-        ds.DrawLine((c[0] + c[1]) / 2, knob, Accent, 1.5f * Dpi);
+        ds.DrawLine((c[0] + c[1]) / 2, knob, SelectionColor, 1.5f * Dpi);
         ds.FillCircle(knob, 6 * Dpi, Colors.White);
-        ds.DrawCircle(knob, 6 * Dpi, Accent, 1.5f * Dpi);
+        ds.DrawCircle(knob, 6 * Dpi, SelectionColor, 1.5f * Dpi);
     }
 
     void DrawCursor(CanvasDrawingSession ds)
