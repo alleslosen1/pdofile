@@ -13,7 +13,7 @@ internal static class Recovery
 {
     static readonly byte[] Magic = "INKR1"u8.ToArray();
 
-    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pdofile", "Recovery");
+    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pdofile", "Recovery");
 
     const string UntitledPrefix = "untitled-board:";
 

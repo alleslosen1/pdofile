@@ -1,4 +1,4 @@
-# pdofile
+# Pdofile
 
 A fast, lightweight PDF reader for writing on PDFs with a pen — built for teaching maths:
 write and fix equations, draw graphs and shapes, then hand the annotated PDF to students.
@@ -25,8 +25,8 @@ Get the latest build from [Releases](../../releases):
 
 | File | What it is |
 |---|---|
-| `pdofile.exe` | Single self-contained executable. Download and run — nothing to install. First launch takes a few seconds while it unpacks. |
-| `pdofile-portable-win-x64.zip` | Portable folder. Unzip anywhere (e.g. a USB stick) and run `pdofile.exe`. Starts faster than the single exe. |
+| `Pdofile.exe` | Single self-contained executable. Download and run — nothing to install. First launch takes a few seconds while it unpacks. |
+| `Pdofile-portable-win-x64.zip` | Portable folder. Unzip anywhere (e.g. a USB stick) and run `Pdofile.exe`. Starts faster than the single exe. |
 | Source code | Attached automatically by GitHub. |
 
 Requires 64-bit Windows 10 (1809) or Windows 11. No .NET or other runtime needed. The app isn't
@@ -53,7 +53,7 @@ Start a blackboard with **Ctrl+N** or the **+** next to the tabs.
 | Save | **Ctrl+S** (overwrites the file) · **Ctrl+Shift+S** save as |
 | Tabs | **Ctrl+Tab / Ctrl+Shift+Tab** switch · **Ctrl+W** or middle-click close · **Ctrl+N** new blackboard |
 
-Crashes are logged to `%LOCALAPPDATA%\pdofile\crash.log`.
+Crashes are logged to `%LOCALAPPDATA%\Pdofile\crash.log`.
 
 ## Building from source
 
@@ -65,14 +65,14 @@ dotnet build src/Pdofile/Pdofile.csproj -c Release
 dotnet publish src/Pdofile/Pdofile.csproj -c Release -p:PublishSingleFile=true `
   -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true
 # self-test (dense ink, erase timing, save/reload round trip):
-pdofile.exe --selftest in.pdf out.pdf log.txt
+Pdofile.exe --selftest in.pdf out.pdf log.txt
 ```
 
 ---
 
 # Project notes
 
-How pdofile came about: the design, what was deliberately in and out of scope, and how it progressed.
+How Pdofile came about: the design, what was deliberately in and out of scope, and how it progressed.
 
 ## 1. Design
 
@@ -113,10 +113,10 @@ Input ─► Tool (pen / highlighter / eraser / lasso / shapes / ruler)
   Hold-to-straighten recognises lines, circles/ellipses, triangles, rectangles and short polylines.
 - **Saving** — each stroke becomes a standard `/Ink` annotation with an appearance stream (pen: Bézier
   segments with per-segment width; highlighter: one path with multiply blending), plus a compact
-  private copy of the full stroke data (delta-encoded, 1/64 pt) so pdofile reloads it exactly. Existing
+  private copy of the full stroke data (delta-encoded, 1/64 pt) so Pdofile reloads it exactly. Existing
   ink from other apps is imported lazily per page and becomes editable. Files are written to a temp
   file and swapped in atomically.
-- **Safety** — unsaved ink is journalled to `%LOCALAPPDATA%\pdofile\Recovery` a few seconds after
+- **Safety** — unsaved ink is journalled to `%LOCALAPPDATA%\Pdofile\Recovery` a few seconds after
   each change and offered back on the next open.
 - **Tabs** — each tab has its own view, ink store and undo. A background tab stops rendering and gives
   back its tiles. Each document keeps its own worker thread, and a process-wide lock keeps them out of

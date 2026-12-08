@@ -7,7 +7,7 @@ public partial class App : Application
     private Window? _window;
 
     public static string CrashLogPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pdofile", "crash.log");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pdofile", "crash.log");
 
     public App()
     {

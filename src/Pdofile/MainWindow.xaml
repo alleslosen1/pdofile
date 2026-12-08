@@ -128,7 +128,12 @@
           </MenuFlyout>
         </Button.Flyout>
       </Button>
-      <TextBlock x:Name="AppName" Grid.Column="1" Text="pdofile" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="10,0,14,0" />
+      <StackPanel x:Name="AppName" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="10,0,14,0">
+        <Border Width="18" Height="18" CornerRadius="4" VerticalAlignment="Center">
+          <Image x:Name="AppIcon" Width="18" Height="18" Stretch="UniformToFill" />
+        </Border>
+        <TextBlock Text="Pdofile" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+      </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal">
         <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled"
                       VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">

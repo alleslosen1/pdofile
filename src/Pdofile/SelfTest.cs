@@ -7,7 +7,7 @@ using Pdofile.Pdf;
 
 namespace Pdofile;
 
-// Hidden test mode:  pdofile.exe --selftest <in.pdf> <out.pdf> <log.txt> [--keep]
+// Hidden test mode:  Pdofile.exe --selftest <in.pdf> <out.pdf> <log.txt> [--keep]
 // Fills page 1 with dense synthetic handwriting, drags the eraser across it while timing
 // every frame, adds shapes and highlights, saves, reopens and checks the ink round-trips.
 public sealed partial class MainWindow

@@ -233,7 +233,7 @@ public sealed partial class MainWindow
 
     void UpdateTitle()
     {
-        Title = _active == null ? "pdofile" : $"{(_active.IsDirty ? "● " : "")}{_active.Title} — pdofile";
+        Title = _active == null ? "Pdofile" : $"{(_active.IsDirty ? "● " : "")}{_active.Title} — Pdofile";
     }
 
     /// <summary>Keeps the tabs from pushing the drag area and the caption buttons off the title bar.</summary>
@@ -475,7 +475,7 @@ public sealed partial class MainWindow
         var rec = Recovery.TryRead(tab.JournalKey, tab.Store.PageCount);
         if (rec is not { Count: > 0 }) return;
         if (await Ask("Recover unsaved changes?",
-                "pdofile closed before your last changes to this file were saved. Restore them?", "Restore", "Discard"))
+                "Pdofile closed before your last changes to this file were saved. Restore them?", "Restore", "Discard"))
         {
             Restore(tab, rec);
             tab.Engine?.PreImport(rec.Keys);
@@ -506,7 +506,7 @@ public sealed partial class MainWindow
         var keys = Recovery.UntitledBoards();
         if (keys.Count == 0) return;
         string what = keys.Count == 1 ? "an unsaved blackboard" : $"{keys.Count} unsaved blackboards";
-        if (!await Ask("Recover unsaved blackboards?", $"pdofile closed before {what} could be saved. Restore?", "Restore", "Discard"))
+        if (!await Ask("Recover unsaved blackboards?", $"Pdofile closed before {what} could be saved. Restore?", "Restore", "Discard"))
         {
             foreach (var k in keys) Recovery.Delete(k);
             return;

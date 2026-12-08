@@ -23,7 +23,7 @@ public static class BoardFile
     {
         var d = File.ReadAllBytes(path);
         if (d.Length < Magic.Length || !d.AsSpan(0, Magic.Length).SequenceEqual(Magic))
-            throw new FormatException("This isn't a pdofile blackboard, or it is damaged.");
+            throw new FormatException("This isn't a Pdofile blackboard, or it is damaged.");
         int pos = Magic.Length;
         int count = (int)InkCodec.ReadVar(d, ref pos);
         var list = new List<Stroke>();

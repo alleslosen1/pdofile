@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.System;
@@ -42,7 +43,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _settings = _pdfSettings;
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        Title = "pdofile";
+        Title = "Pdofile";
+        SetAppIcon();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1400, 950));
         AppWindow.Closing += OnClosing;
         SetUpTitleBar();
@@ -78,6 +80,14 @@ public sealed partial class MainWindow : Window
         var tcs = new TaskCompletionSource();
         Root.Loaded += (_, _) => tcs.TrySetResult();
         return tcs.Task;
+    }
+
+    void SetAppIcon()
+    {
+        string icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+        if (File.Exists(icoPath)) AppWindow.SetIcon(icoPath);
+        string pngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.png");
+        if (File.Exists(pngPath)) AppIcon.Source = new BitmapImage(new Uri(pngPath));
     }
 
     /// <summary>Dark, Acrobat-style title bar: our own content with Windows' caption buttons recoloured.</summary>

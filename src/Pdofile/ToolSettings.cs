@@ -39,8 +39,8 @@ public sealed class ToolSettings
     public static bool IsShapeTool(Tool t) => t is Tool.Line or Tool.Arrow or Tool.Rect or Tool.Ellipse or Tool.Axes or Tool.Diamond;
 
     static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    static string FilePath => Path.Combine(AppData, "pdofile", "settings.json");
-    static string BoardFilePath => Path.Combine(AppData, "pdofile", "board-settings.json");
+    static string FilePath => Path.Combine(AppData, "Pdofile", "settings.json");
+    static string BoardFilePath => Path.Combine(AppData, "Pdofile", "board-settings.json");
     // Settings written before the app was renamed.
     static string OldFilePath => Path.Combine(AppData, "InkPDF", "settings.json");
 
